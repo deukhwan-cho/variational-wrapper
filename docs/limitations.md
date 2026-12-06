@@ -17,7 +17,10 @@ These are properties of the method as implemented here, not bugs scheduled for r
   set the number of updates J) and the step-size schedule convention (`b_shift`).
 - **Scale matters.** The scale c (or `rho`) directly controls the spread of the wrapper law. No value is right for every
   model or task; choose it on held-out data. `RelativeDispersionScale` is post hoc: its c depends on the query's own
-  paths, so the martingale argument for predictable step sizes does not apply to the rescaled law.
+  bank of paths and auxiliary draws. Unit increments are centred given that bank, but the rescaled steps are not
+  predictable, so the martingale and convergence arguments for predictable step sizes do not apply to the rescaled law.
+- **Several queries give marginal results.** Queries in one call share continuation paths, but each result is a
+  per-query distribution; no joint distribution across queries is constructed or calibrated.
 - **A better score does not imply nominal coverage.** Improving a proper score (for example log loss or CRPS) does not
   mean that intervals reach their nominal coverage.
 - **The martingale construction does not make the forecaster coherent.** The wrapper's natural parameters form a

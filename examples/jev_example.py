@@ -9,7 +9,10 @@ uncertainty distribution next to it and does not replace the native decision.
 
 Offline by default: a deterministic mock service with the same answer format (no network, no credentials).
 Live use requires your own credentials (TYPESAFE_API_KEY), the separately installed `typesafe_sdk` package, --live, and
---max-evaluations. Each forecaster call is one service request; a run makes 1 + num_paths * (horizon + 1) requests.
+--max-evaluations. Each forecaster call is one service request carrying one question per input: a run makes
+1 + num_paths * (horizon + 1) requests (= metadata["num_model_evaluations"]) and, for Q queries and readout_every = 1,
+Q + num_paths * horizon * (1 + Q) questions. --max-evaluations is a hard cap on requests, checked before each request
+is sent.
 The live path is example-only: it was NOT executed for this release.
 """
 import argparse
@@ -65,15 +68,16 @@ def service_forecaster(ask, question_for, parse):
 
 
 class Budgeted:
-    """Counts requests, keeps the first (native) response, and refuses to exceed the evaluation budget."""
+    """Counts requests and questions, keeps the first (native) response, and refuses to exceed the request budget."""
 
     def __init__(self, ask, max_evaluations):
-        self.ask, self.max_evaluations, self.calls, self.first = ask, max_evaluations, 0, None
+        self.ask, self.max_evaluations, self.calls, self.questions, self.first = ask, max_evaluations, 0, 0, None
 
     def __call__(self, state, questions):
         if self.calls >= self.max_evaluations:
             raise RuntimeError("evaluation budget exhausted")
         self.calls += 1
+        self.questions += len(questions)
         out = self.ask(state, questions)
         self.first = out if self.first is None else self.first
         return out
@@ -135,7 +139,8 @@ def main():
     print(f"native answer (unchanged): P(yes) = {native['noul']}, action = {native_action('noul', native)}")
     print("wrapper predictive P(yes):", res.predictive_probs[0, 0].round(3))
     print("90% interval of P(yes):   ", res.parameter_intervals(0.9)[0, 0].round(3).tolist())
-    print(f"service requests: {ask.calls} (planned {planned})")
+    print(f"service requests: {ask.calls} (planned {planned}); questions: {ask.questions} "
+          f"(planned {1 + args.num_paths * args.horizon * 2})")
 
     if not args.live:                                                 # ordered levels (score) map to classes 0..K-1
         ask2 = Budgeted(mock_ask, planned)

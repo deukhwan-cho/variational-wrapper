@@ -1,7 +1,17 @@
 # Variational Wrapper
 
-Variational Wrapper is a lightweight Python library for constructing uncertainty distributions around the predictions
-of a frozen probabilistic forecaster, through predictive resampling and auxiliary variational updates.
+A lightweight Python library for uncertainty quantification with frozen probabilistic forecasters.
+
+Variational Wrapper constructs query-specific uncertainty distributions through predictive resampling and auxiliary
+variational updates. It only evaluates the wrapped forecaster; the forecaster is not retrained during inference.
+
+**Why use it?**
+
+- Your model already returns a predictive distribution (a Gaussian mean and variance, or class probabilities), and you
+  want to know how much that prediction itself could change as more data arrives.
+- The model is a black box to the package: a neural process, a tabular in-context learner, or a remote probability
+  service can be plugged in through one callback, without changing its weights or the package's source.
+- You get both a predictive distribution for future outcomes and a distribution over the predictive parameters.
 
 ## What is Variational Wrapper?
 
@@ -31,11 +41,14 @@ never modified.
 The package is not on PyPI. Install from a clone of the repository (Python >= 3.10; dependencies: NumPy and SciPy):
 
 ```bash
-git clone <repository-url>   # the repository is private: cloning requires GitHub access granted by the owners
+git clone https://github.com/deukhwan-cho/variational-wrapper.git
 cd variational-wrapper
 python -m pip install .
 python examples/quickstart.py
 ```
+
+The repository is currently private: cloning requires a GitHub account that has been granted access, authenticated by
+SSH key (`git clone git@github.com:deukhwan-cho/variational-wrapper.git`) or by an HTTPS access token.
 
 To run the tests: `python -m pip install ".[test]"` and `python -m pytest`.
 
@@ -44,8 +57,9 @@ Other operating systems have not been tested.
 
 ## Quickstart
 
-This example runs on a CPU in a few seconds and needs no weights, downloads, training or API keys
-(it is `examples/quickstart.py`):
+This example runs on a CPU in about a second and needs no weights, downloads, training or API keys
+(it is `examples/quickstart.py`). It makes 217 forecaster calls; the small horizon and path count are for
+illustration, not tuned for accuracy.
 
 ```python
 import numpy as np
@@ -53,8 +67,8 @@ import numpy as np
 import variational_wrapper as vw
 
 
+# 1. A small frozen forecaster: predictive mean and VARIANCE at each input, given the context (X, y).
 def forecaster(context, inputs):
-    """A frozen forecaster: predictive mean and VARIANCE at each input, given the context (X, y)."""
     X, y = context
     x = np.asarray(inputs, dtype=float)
     w = np.exp(-0.5 * ((x[:, None] - X[None, :]) / 0.3) ** 2)
@@ -67,22 +81,30 @@ rng = np.random.default_rng(0)
 X = rng.uniform(-2.0, 2.0, size=20)
 y = np.sin(X) + 0.2 * rng.standard_normal(20)
 
+# 2. A continuation policy: future inputs are resampled from the observed (and imputed) inputs, and each
+#    simulated (x, y) pair is appended to a copy of the context. The original (X, y) is never modified.
+continuation = vw.tabular_continuation()
+
+# 3. Wrapper configuration and 4. run.
 result = vw.wrap(
     forecaster,
     context=(X, y),
     queries=[0.0, 1.5, 3.0],
     family="gaussian",
-    continuation=vw.tabular_continuation(),  # next inputs: resampled from the observed and imputed inputs
-    scale=1.0,
-    horizon=32,
-    num_paths=128,
+    continuation=continuation,
+    scale=1.0,       # step-size multiplier c; choose it on held-out data for real use
+    horizon=8,       # continuation steps per path
+    num_paths=24,    # independent continuation paths
     seed=0,
 )
 
+# 5. Predictive mixture: uncertainty about a future outcome at each query.
 print("initial mean        ", result.initial_mean.round(3) + 0.0)
 print("predictive mean     ", result.predictive_mean.round(3) + 0.0)
 print("predictive std      ", np.sqrt(result.predictive_variance).round(3))
 print("90% outcome interval\n", result.predictive_interval(0.9).round(3))
+
+# 6. Parameter law: uncertainty about the forecaster's predictive mean parameter.
 print("90% interval for the mean parameter\n", result.parameter_interval(0.9).round(3))
 print("model evaluations   ", result.metadata["num_model_evaluations"])
 ```
@@ -104,6 +126,10 @@ Every array has the query axis first.
 Parameter intervals and outcome intervals answer different questions. Categorical `parameter_intervals` are marginal,
 per-class intervals, not a joint region for the probability vector. The horizon `H` (continuation steps) and the number
 of wrapper updates `J` (readouts at steps 0, e, 2e, ..., H) are different quantities; both are in `metadata`.
+
+Several queries in one call share the continuation paths (the forecaster is read at every query along the same paths)
+and each query gets its own auxiliary draws. The results are per-query (marginal) distributions; the package does not
+construct or calibrate a joint distribution across queries.
 
 ## Use Your Own Forecaster
 
@@ -157,8 +183,12 @@ Requirements, in short (details in [docs/custom_model.md](docs/custom_model.md))
 - The full wrapper requires a continuation policy: a meaningful law for future inputs and the ability to re-predict on
   an extended context. A model that only returns one probability, with no notion of context, cannot be wrapped this way.
 - A run makes `1 + num_paths * (horizon + 1)` forecaster calls (reported in `metadata["num_model_evaluations"]`).
-- If you already recorded the forecaster's readouts along continuation paths, `vw.wrap_readouts(...)` runs the wrapper
-  on them without calling the model.
+
+**`wrap` or `wrap_readouts`?** `vw.wrap` connects your forecaster and continuation policy: it simulates the
+continuation paths (predictive resampling), reads the forecaster at the queries along them, and runs the wrapper.
+`vw.wrap_readouts` starts one step later: if you have already collected valid readouts of the forecaster at the queries
+along continuation paths (for example from an expensive model run elsewhere), it applies the same wrapper to them
+without calling the model again.
 
 ## Supported Predictive Families
 
@@ -195,6 +225,7 @@ checkpoint and trained TNP models that are not distributed).
 - Requires a continuation policy for the full wrapper; the meaning of the result depends on that policy.
 - Uncertainty quality depends on the forecaster, the continuation law and the scale configuration.
 - The finite-horizon wrapper law is not an exact Bayesian posterior, and it does not make the forecaster itself coherent.
+- Results for several queries are per-query marginals, not a calibrated joint distribution.
 - With a stochastic forecaster, the `seed` alone does not make a run reproducible.
 
 Read [docs/limitations.md](docs/limitations.md) before relying on the output.

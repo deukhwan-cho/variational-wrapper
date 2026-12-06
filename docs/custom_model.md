@@ -41,11 +41,28 @@ vw.Continuation(sample_next_input, append_observation, context_size)
 The continuation outcomes are forecaster-generated pseudo-observations, not data. The auxiliary outcomes used by the
 wrapper updates are drawn separately and are never appended.
 
+## Family and scale
+
+- `family="gaussian"` (or `vw.Gaussian(update=...)`) for `(mean, variance)` outputs; `vw.Categorical(classes,
+  reference=None)` for probability vectors. The class order you pass is the column order your forecaster must return.
+- `scale` is required and has no default. Pass a number (or `vw.FixedScale(c)`) chosen before the run, for example on
+  held-out data; `scale=0` returns the initial prediction unchanged. `vw.RelativeDispersionScale(rho)` is a post-hoc
+  alternative for categorical outputs (see [method.md](method.md), Section 4).
+
+## Reading the result
+
+`result.predictive_*` describe the predictive mixture (a future outcome); `result.parameter_interval(s)` and the atom
+arrays describe the distribution over the forecaster's predictive parameters; `result.initial_*` is the forecaster's
+own prediction on the observed context. See the table in the README.
+
 ## Cost
 
 A run makes `1 + num_paths * (horizon + 1)` forecaster calls: one on the observed context, then per path one call per
 continuation step (which also reads the queries at readout steps) and one final readout. `readout_every` reduces the
-number of wrapper updates, not the number of calls. `aux_draws` adds atoms without extra calls.
+number of wrapper updates, not the number of calls. `aux_draws` adds atoms without extra calls. The number is known
+before the run, so a budget can be checked up front. If each forecaster call is one request to a paid service, this is
+the number of requests; the number of inputs per call varies (one continuation input, the queries, or both), so a
+service that bills per question needs its own count (see `examples/jev_example.py`, which enforces a hard request cap).
 
 ## Recorded readouts
 

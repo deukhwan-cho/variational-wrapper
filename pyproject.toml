@@ -13,6 +13,9 @@ dependencies = [
     "scipy>=1.9",
 ]
 
+[project.urls]
+Repository = "https://github.com/deukhwan-cho/variational-wrapper"
+
 [project.optional-dependencies]
 test = ["pytest>=7"]
 
