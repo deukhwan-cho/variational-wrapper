@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Citation metadata for this software. The author list and the reference to the accompanying paper are pending confirmation by the authors."
+title: "Variational Wrapper"
+type: software
+version: 0.1.0
+authors:
+  - name: "Authors to be confirmed"
+abstract: "A lightweight Python library for constructing uncertainty distributions around the predictions of a frozen probabilistic forecaster through predictive resampling and auxiliary variational updates."
