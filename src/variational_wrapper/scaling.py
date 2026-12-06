@@ -52,8 +52,10 @@ class RelativeDispersionScale:
     ddof 0) of the terminal forecaster natural parameters across continuation paths, and D_U is the weighted mean
     squared deviation of the wrapper's unit-scale increments U (lambda_J = lambda_0 + c U).
 
-    The rule is post hoc: c depends on the query's own continuation paths, so the martingale property of the
-    predictable-step recursion does not apply to the rescaled law. ``rho`` has no universal default.
+    The rule is post hoc: c depends on the query's own continuation paths and on the realized dispersion of the same
+    unscaled increments U it multiplies. U is centered conditional on the readout bank, but the final rescaled law is
+    not guaranteed to remain exactly centered, and the martingale and asymptotic guarantees of the predictable-step
+    recursion are not claimed for it. ``rho`` has no universal default.
     """
 
     rho: float

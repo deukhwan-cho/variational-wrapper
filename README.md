@@ -182,7 +182,8 @@ Requirements, in short (details in [docs/custom_model.md](docs/custom_model.md))
 - Predictions for several inputs in one call must equal predictions made one input at a time.
 - The full wrapper requires a continuation policy: a meaningful law for future inputs and the ability to re-predict on
   an extended context. A model that only returns one probability, with no notion of context, cannot be wrapped this way.
-- A run makes `1 + num_paths * (horizon + 1)` forecaster calls (reported in `metadata["num_model_evaluations"]`).
+- A run with `horizon >= 1` makes `1 + num_paths * (horizon + 1)` forecaster calls (with `horizon = 0`, only the initial
+  call); the count is reported in `metadata["num_model_evaluations"]`.
 
 **`wrap` or `wrap_readouts`?** `vw.wrap` connects your forecaster and continuation policy: it simulates the
 continuation paths (predictive resampling), reads the forecaster at the queries along them, and runs the wrapper.
@@ -199,7 +200,8 @@ without calling the model again.
 | `vw.Categorical(classes, reference=None)` | probabilities, shape (n_inputs, K) | minimal log-ratio parameters relative to the reference class; binary is K = 2 | `prob_floor=1e-12` |
 
 Scale: `scale=c` (or `vw.FixedScale(c)`) sets the step-size constant; `vw.RelativeDispersionScale(rho)` (categorical
-only) sets c per query relative to the forecaster's resampling dispersion. Neither has a universally good value.
+only) sets c per query relative to the forecaster's resampling dispersion; it is a post-hoc rule, and the original
+martingale and asymptotic guarantees are not claimed for it. Neither has a universally good value.
 Other options of `vw.wrap`: `readout_every`, `aux_draws` (auxiliary sequences per path, no extra model calls) and
 `b_shift` (step-size schedule convention). See [docs/method.md](docs/method.md).
 

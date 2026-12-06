@@ -5,9 +5,9 @@ package has to be modified.
 
 ## Forecaster
 
-```python
-def forecaster(context, inputs):
-    ...
+```text
+forecaster(context, inputs) -> (mean, variance)      # Gaussian family
+forecaster(context, inputs) -> probabilities         # Categorical family, shape (len(inputs), K)
 ```
 
 - `context`: whatever object your model conditions on (arrays, a tuple of pairs, a prompt state, ...). It is passed
@@ -26,7 +26,7 @@ def forecaster(context, inputs):
 
 ## Continuation policy
 
-```python
+```text
 vw.Continuation(sample_next_input, append_observation, context_size)
 ```
 
@@ -57,8 +57,9 @@ own prediction on the observed context. See the table in the README.
 
 ## Cost
 
-A run makes `1 + num_paths * (horizon + 1)` forecaster calls: one on the observed context, then per path one call per
-continuation step (which also reads the queries at readout steps) and one final readout. `readout_every` reduces the
+A run with `horizon >= 1` makes `1 + num_paths * (horizon + 1)` forecaster calls: one on the observed context, then per
+path one call per continuation step (which also reads the queries at readout steps) and one final readout. With
+`horizon = 0` only the initial call is made. `readout_every` reduces the
 number of wrapper updates, not the number of calls. `aux_draws` adds atoms without extra calls. The number is known
 before the run, so a budget can be checked up front. If each forecaster call is one request to a paid service, this is
 the number of requests; the number of inputs per call varies (one continuation input, the queries, or both), so a
@@ -68,9 +69,9 @@ service that bills per question needs its own count (see `examples/jev_example.p
 
 If you produce continuation paths yourself, pass the query readouts to `vw.wrap_readouts`:
 
-```python
-result = vw.wrap_readouts((means, variances), family="gaussian", n=len(observed), scale=1.0, seed=0)   # (Q, P, J) each
-result = vw.wrap_readouts(probabilities, family=vw.Categorical(classes), n=len(observed), scale=1.0)  # (Q, P, J, K)
+```text
+vw.wrap_readouts((means, variances), family="gaussian", n=n_observed, scale=c, seed=0)   # (Q, P, J) each
+vw.wrap_readouts(probabilities, family=vw.Categorical(classes), n=n_observed, scale=c)  # (Q, P, J, K)
 ```
 
 Readout `j = 0` must be the shared prediction on the observed context.

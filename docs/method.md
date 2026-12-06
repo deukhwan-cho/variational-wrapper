@@ -1,7 +1,7 @@
 # Method
 
 This page states exactly what `variational_wrapper` computes. Notation: n is the size of the observed context, H the
-horizon (continuation steps per path), e = `readout_every`, J = H / e + 1 the number of wrapper updates, P = `num_paths`,
+horizon (continuation steps per path), e = `readout_every`, J = H / e + 1 the number of wrapper updates (H must be a multiple of e), P = `num_paths`,
 M = `aux_draws`, c the scale.
 
 ## 1. Forecaster and exponential-family output
@@ -25,7 +25,10 @@ Each path starts from the observed context C_0. At step s = 0, ..., H - 1:
 3. set C_{s+1} = `append_observation(C_s, X_{s+1}, Y_{s+1})`.
 
 The queries are read out at steps t_j = j e, j = 0, ..., J - 1 (so t_0 = 0 and t_{J-1} = H): eta_j = h(C_{t_j}, x). The
-step-0 readout is the forecaster's prediction on the observed context and is shared by all paths.
+step-0 (root) readout is the forecaster's prediction on the observed context; it is one call shared by all paths.
+`wrap` raises `ValueError` if H is not a multiple of e. `metadata["readout_steps"]` lists t_0, ..., t_{J-1} and
+`metadata["num_updates"]` is J. With H = 0 no continuation is simulated: J = 1 (the root readout only) and the run makes
+a single forecaster call; for H >= 1 it makes 1 + P (H + 1) calls.
 `tabular_continuation()` implements the empirical input law: the next input is a uniformly chosen row among the
 observed and already imputed inputs.
 
@@ -45,15 +48,25 @@ with one of two conventions for b_j, selected by `b_shift`:
     b_shift = 0:            b_j = log(e + n + j)         (the formula as printed in the accompanying manuscript)
 
 Here e inside the logarithm is Euler's number. This is not a re-indexing of the update: the denominator n + j + 1 and
-the update index are the same in both conventions, and only the sequence b_j is shifted by one. The two schedules differ
-only when the cap is active (sqrt(b_j / tr(Lambda_j)) < 1), and then by the factor
-sqrt(log(e + n + j + 1) / log(e + n + j)) in gamma_j, which tends to 1. Both sequences increase to infinity with
+the update index are the same in both conventions, and only the sequence b_j is shifted by one. For the same readout
+(hence the same T = tr(Lambda_j)), with b1 = log(e + n + j + 1) and b0 = log(e + n + j), the ratio of the two steps is
+
+    gamma_j(b_shift=1) / gamma_j(b_shift=0) = min(1, sqrt(b1 / T)) / min(1, sqrt(b0 / T)).
+
+It equals 1 when neither cap is active (T <= b0), equals sqrt(b1 / b0) when both are active (T >= b1), and lies in
+between otherwise; sqrt(b1 / b0) is thus the upper bound, and it tends to 1 as n + j grows. Because step sizes depend
+only on the readouts, this comparison holds step by step for a given bank of readouts. Both sequences increase to infinity with
 sum_j b_j / (n + j + 1)^2 < infinity, the condition required of b_j by the method. The default reproduces the released
 experiment code exactly; `b_shift = 0` reproduces the printed formula. It is a convention switch, not a tuning
 parameter.
 
-Without projection, and with a scale fixed before the run, (lambda_j) is a martingale with respect to the readouts and
-auxiliary draws: gamma_j and Lambda_j depend only on the readout p_j, and S_j is centred given the past.
+**Centring.** Each auxiliary score S_j has conditional mean zero given the past. Three conditions are distinct: a
+predictable multiplier gamma_j Lambda_j (here a function of the readout p_j, which holds when the scale is fixed before
+the run), conditionally mean-zero increments, and integrability of the increments. When all three hold, the unprojected
+recursion (lambda_j) is a martingale with respect to the readouts and auxiliary draws. A fixed scale supplies
+predictability only and is not sufficient on its own: the Gaussian projection below breaks exact conditional centring
+whenever the precision floor is active, also with a fixed scale. The domain-preserving Gaussian and the categorical
+updates involve no projection.
 
 **Gaussian, projection** (`Gaussian(update="projection")`). After each step the natural parameter is projected onto
 {kappa >= `precision_floor` * kappa_0} (default floor 0.5): h = kappa m is left unchanged and kappa is clipped. With
@@ -77,8 +90,9 @@ A = P M equally weighted atoms.
 ## 4. Scale
 
 - `FixedScale(c)` (or a number): a pre-specified update multiplier, fixed before the run, for example chosen on
-  held-out calibration data by a proper scoring rule. c = 0 returns the initial prediction. This is the setting under
-  which the martingale property of Section 3 holds.
+  held-out calibration data by a proper scoring rule. c = 0 returns the initial prediction. A fixed scale keeps the
+  step sizes predictable, one of the conditions in Section 3; it does not by itself guarantee exact centring (see the
+  projection caveat there).
 - `RelativeDispersionScale(rho)`, categorical only: a finite-horizon, post-hoc rule computed from the run's own bank of
   readouts and auxiliary draws. For each query, c = sqrt(rho * D_eta / D_U), where D_eta is the mean squared deviation
   (ddof 0) of the terminal forecaster natural parameters eta_{J-1} across paths and D_U the weighted mean squared
@@ -86,12 +100,11 @@ A = P M equally weighted atoms.
   law in natural coordinates. It needs at least two paths with distinct terminal readouts, and `rho` must be chosen by
   the user.
 
-  What still holds and what does not: given the bank of readouts, each unit increment U is exactly centred, because
-  every S_j is centred given its readout and the steps a_j depend only on the readouts. But c is computed after all
-  paths have been simulated, from every path's terminal readout and from the realised spread of U itself. The step
-  sizes c a_j are therefore not predictable with respect to the path filtration, so the martingale property of
-  Section 3 and the convergence results for predictable step sizes do not apply to the rescaled law, and c U is only
-  approximately centred, even given the bank.
+  c is computed after all paths have been simulated, from every path's terminal readout (D_eta) and from the realised
+  dispersion D_U of the same increments U that it multiplies, so the final parameters are lambda_0 + c(U) U. The
+  unscaled auxiliary increments are centered conditional on the readout bank. RelativeDispersionScale also uses their
+  realized dispersion, so the final rescaled law is not guaranteed to remain exactly centered. The original martingale
+  and asymptotic guarantees are not claimed for this post-hoc construction.
 
 Neither rule comes with a universally appropriate value: c and rho depend on the forecaster, the continuation law, the
 horizon and the task, and values used in particular experiments are not defaults. The chosen rule and the resulting c
