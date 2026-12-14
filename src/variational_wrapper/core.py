@@ -35,7 +35,7 @@ def _int(name: str, value, minimum: int) -> int:
 
 
 def wrap(forecaster, context, queries, *, family, continuation, scale, horizon: int, num_paths: int, seed=None,
-         readout_every: int = 1, aux_draws: int = 1, b_shift: int = 1):
+         readout_every: int = 1, aux_draws: int = 1, b_shift: int = 0):
     """Wrap a frozen forecaster's predictions at ``queries`` with a Variational Wrapper uncertainty distribution.
 
     Parameters
@@ -64,7 +64,8 @@ def wrap(forecaster, context, queries, *, family, continuation, scale, horizon: 
     aux_draws : int
         Independent auxiliary-outcome sequences per path (no extra model calls); the wrapper law has P * aux_draws atoms.
     b_shift : 0 or 1
-        Step-size schedule term b_j = log(e + n + j + b_shift); 1 = released experiment code (default), 0 = manuscript formula.
+        Step-size schedule term b_j = log(e + n + j + b_shift); 0 = the schedule of the paper (default), 1 = b_j shifted by
+        one step. A convention switch, not a tuning parameter.
     """
     fam = _as_family(family)
     sc = as_scale(scale)
@@ -99,7 +100,7 @@ def wrap(forecaster, context, queries, *, family, continuation, scale, horizon: 
     return _finish(fam, sc, readouts, n, root, [s[2] for s in streams], aux_draws, b_shift, schedule)
 
 
-def wrap_readouts(readouts, *, family, n: int, scale, seed=None, aux_draws: int = 1, b_shift: int = 1):
+def wrap_readouts(readouts, *, family, n: int, scale, seed=None, aux_draws: int = 1, b_shift: int = 0):
     """Run the wrapper on recorded forecaster readouts (no model calls).
 
     readouts : Gaussian -> ``(mean, variance)`` arrays of shape (Q, P, J); categorical -> probabilities (Q, P, J, K).

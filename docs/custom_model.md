@@ -17,7 +17,7 @@ forecaster(context, inputs) -> probabilities         # Categorical family, shape
   - Gaussian family: a pair `(mean, variance)` of arrays with shape `(len(inputs),)`. Return the **variance**; if your
     model outputs a standard deviation, square it. Variances must be strictly positive.
   - Categorical family: an array `(len(inputs), K)` of probabilities whose columns follow `Categorical(classes=...)`.
-    Rows must be finite, non-negative and sum to 1 within 1e-6 (renormalise inside your forecaster if the model rounds
+    Rows must be finite, non-negative and sum to 1 within 1e-6 (renormalize inside your forecaster if the model rounds
     its outputs). Map classes that your model does not output to probability 0; the readout floor handles them.
 - The prediction for an input must not depend on which other inputs are in the same call.
 - The callable must not train or modify the model. If your model object stores the context when called (for example
@@ -30,7 +30,7 @@ forecaster(context, inputs) -> probabilities         # Categorical family, shape
 vw.Continuation(sample_next_input, append_observation, context_size)
 ```
 
-- `sample_next_input(context, rng)` draws the next input of a continuation. This is a modelling choice: the empirical
+- `sample_next_input(context, rng)` draws the next input of a continuation. This is a modeling choice: the empirical
   distribution of observed inputs (`vw.tabular_continuation()`), a known input domain
   (`vw.tabular_continuation(input_sampler=...)`), or a pool of unlabelled inputs you consider representative. Use only
   the provided `rng` so that runs are reproducible.
@@ -46,8 +46,9 @@ wrapper updates are drawn separately and are never appended.
 - `family="gaussian"` (or `vw.Gaussian(update=...)`) for `(mean, variance)` outputs; `vw.Categorical(classes,
   reference=None)` for probability vectors. The class order you pass is the column order your forecaster must return.
 - `scale` is required and has no default. Pass a number (or `vw.FixedScale(c)`) chosen before the run, for example on
-  held-out data; `scale=0` returns the initial prediction unchanged. `vw.RelativeDispersionScale(rho)` is a post-hoc
-  alternative for categorical outputs (see [method.md](method.md), Section 4).
+  held-out data; `scale=0` returns the initial prediction unchanged. `vw.RelativeDispersionScale(rho)` is a
+  bank-dependent alternative for categorical outputs, computed per query from its own continuation paths (see
+  [method.md](method.md), Section 4).
 
 ## Reading the result
 

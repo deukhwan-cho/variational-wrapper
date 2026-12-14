@@ -14,11 +14,11 @@ from dataclasses import dataclass
 import numpy as np
 
 
-def unit_step_sizes(n: int, traces, b_shift: int = 1) -> np.ndarray:
+def unit_step_sizes(n: int, traces, b_shift: int = 0) -> np.ndarray:
     """Return a_j = gamma_j / c for traces tr(Lambda_j) laid out along the last axis (j = 0, 1, ...).
 
-    ``b_shift=1`` gives b_j = log(e + n + j + 1), the convention of the authors' released experiment code;
-    ``b_shift=0`` gives b_j = log(e + n + j), the formula as printed in the manuscript.
+    ``b_shift=0`` gives b_j = log(e + n + j), the schedule of the paper; ``b_shift=1`` gives b_j = log(e + n + j + 1),
+    the same schedule with b_j shifted by one step.
     """
     traces = np.asarray(traces, dtype=float)
     j = np.arange(traces.shape[-1], dtype=float)
@@ -52,10 +52,12 @@ class RelativeDispersionScale:
     ddof 0) of the terminal forecaster natural parameters across continuation paths, and D_U is the weighted mean
     squared deviation of the wrapper's unit-scale increments U (lambda_J = lambda_0 + c U).
 
-    The rule is post hoc: c depends on the query's own continuation paths and on the realized dispersion of the same
-    unscaled increments U it multiplies. U is centered conditional on the readout bank, but the final rescaled law is
-    not guaranteed to remain exactly centered, and the martingale and asymptotic guarantees of the predictable-step
-    recursion are not claimed for it. ``rho`` has no universal default.
+    The rule is bank-dependent: c is computed from the query's own continuation paths and from the realized dispersion
+    of the same unscaled increments U it multiplies, so it is not fixed before the run. U is centered conditional on the
+    readout bank, but the final rescaled law is not guaranteed to remain exactly centered, and the martingale and
+    asymptotic guarantees of the predictable-step recursion are not claimed for it. To keep the scale fixed on new
+    data, compute c on calibration data and pass it as ``FixedScale(c)`` (see docs/method.md). ``rho`` has no
+    universal default.
     """
 
     rho: float
@@ -82,8 +84,8 @@ def mean_squared_deviation(x, weights=None) -> np.ndarray:
         weights = np.full(x.shape[-2], 1.0 / x.shape[-2])
     w = np.asarray(weights, dtype=float)
     w = w / w.sum()
-    centre = np.einsum("a,...ad->...d", w, x)
-    return np.einsum("a,...a->...", w, np.sum((x - centre[..., None, :]) ** 2, axis=-1))
+    center = np.einsum("a,...ad->...d", w, x)
+    return np.einsum("a,...a->...", w, np.sum((x - center[..., None, :]) ** 2, axis=-1))
 
 
 def relative_dispersion_scale(unit_atoms, weights, terminal_natural, rho: float):

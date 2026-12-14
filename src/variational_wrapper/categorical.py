@@ -1,4 +1,4 @@
-"""Categorical family: minimal exponential-family parameterisation with an explicit reference class.
+"""Categorical family: minimal exponential-family parameterization with an explicit reference class.
 
 For K classes in a fixed order and reference class `ref`, the natural parameter is eta_k = log(p_k / p_ref) for the K - 1
 non-reference classes k (in class order) and T(y) is the one-hot indicator of the non-reference classes. With r the
@@ -26,7 +26,7 @@ class Categorical:
     """Categorical predictive family over an explicit, fixed class support.
 
     classes: the class labels, in the order of the forecaster's probability vectors.
-    reference: the reference class of the minimal parameterisation (default: the last class). The step-size cap
+    reference: the reference class of the minimal parameterization (default: the last class). The step-size cap
     depends on this choice (see docs/limitations.md).
     prob_floor: readout probability floor; wrapper readouts use p <- max(p, floor) / sum(max(p, floor)).
     """
@@ -58,7 +58,7 @@ class Categorical:
         return self.classes.index(self.reference)
 
     def check_prediction(self, prediction, num_inputs: int) -> np.ndarray:
-        """Validate a forecaster output (num_inputs, K) of probabilities in class order; return it renormalised."""
+        """Validate a forecaster output (num_inputs, K) of probabilities in class order; return it renormalized."""
         p = np.asarray(prediction, dtype=float)
         K = len(self.classes)
         if p.shape != (num_inputs, K):
@@ -69,7 +69,7 @@ class Categorical:
         s = p.sum(axis=-1)
         if np.any(np.abs(s - 1.0) > NORMALIZATION_TOL):
             raise ValueError(f"forecaster probabilities must sum to 1 (got row sums {s.min():.8g}..{s.max():.8g}); "
-                             "renormalise in your forecaster if the service rounds its outputs")
+                             "renormalize in your forecaster if the service rounds its outputs")
         return p / s[:, None]
 
     def sample_outcome(self, row: np.ndarray, rng: np.random.Generator):
@@ -103,15 +103,8 @@ def probabilities(lam, ref: int) -> np.ndarray:
     return e / e.sum(axis=-1, keepdims=True)
 
 
-def fisher_inverse(p, ref: int) -> np.ndarray:
-    """Lambda = diag(1 / r) + 1 1^T / p_ref for one probability vector p (K,)."""
-    p = np.asarray(p, dtype=float)
-    r = p[non_reference(p.size, ref)]
-    return np.diag(1.0 / r) + np.ones((r.size, r.size)) / p[ref]
-
-
 def fisher_trace(p, ref: int):
-    """tr(Lambda) = sum_k 1 / r_k + (K - 1) / p_ref, vectorised over leading axes."""
+    """tr(Lambda) = sum_k 1 / r_k + (K - 1) / p_ref, vectorized over leading axes."""
     p = np.asarray(p, dtype=float)
     K = p.shape[-1]
     return (1.0 / p[..., non_reference(K, ref)]).sum(axis=-1) + (K - 1) / p[..., ref]
@@ -124,7 +117,7 @@ def sample_classes(p, u) -> np.ndarray:
     return np.minimum(z, p.shape[-1] - 1)
 
 
-def unit_increments(p, z, n: int, ref: int, b_shift: int = 1) -> np.ndarray:
+def unit_increments(p, z, n: int, ref: int, b_shift: int = 0) -> np.ndarray:
     """U = sum_j a_j Lambda_j (T(z_j) - r_j), so that lambda_J = lambda_0 + c U.
 
     p: (..., J, K) floored readouts; z: (..., J, M) auxiliary class indices. Returns (..., M, K - 1).

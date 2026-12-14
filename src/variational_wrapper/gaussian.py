@@ -71,16 +71,6 @@ def natural_parameters(mean, variance):
     return mean / variance, -0.5 / variance
 
 
-def fisher_inverse(mean, variance) -> np.ndarray:
-    """Inverse Fisher information Lambda of N(mean, variance) in the natural coordinates (h, -kappa/2): (..., 2, 2)."""
-    mean = np.asarray(mean, dtype=float)
-    r = np.asarray(variance, dtype=float)
-    a = 1.0 / r + 2.0 * mean * mean / (r * r)
-    b = -mean / (r * r)
-    d = 0.5 / (r * r)
-    return np.stack([np.stack([a, b], -1), np.stack([b, d], -1)], -2)
-
-
 def fisher_trace(mean, variance):
     """tr(Lambda) = 1/r + (2 mu^2 + 1/2) / r^2."""
     mean = np.asarray(mean, dtype=float)
@@ -91,7 +81,7 @@ def fisher_trace(mean, variance):
 def projection_step(h, kappa, mean, variance, xi, gamma, kappa_min):
     """One projected update. Returns (h, kappa, projection_active).
 
-    Before projection this is lambda + gamma Lambda S with the centred score S of N(mean, variance) at
+    Before projection this is lambda + gamma Lambda S with the centered score S of N(mean, variance) at
     Y = mean + sqrt(variance) xi; the projection keeps h and sets kappa = max(kappa_raw, kappa_min).
     """
     z = xi * xi - 1.0
@@ -105,7 +95,7 @@ def domain_preserving_step(h, mean, variance, xi, gamma):
     return h + gamma * xi / np.sqrt(variance)
 
 
-def run(mean, variance, xi, n: int, c: float, family: Gaussian, b_shift: int = 1):
+def run(mean, variance, xi, n: int, c: float, family: Gaussian, b_shift: int = 0):
     """Run the wrapper along recorded readouts.
 
     mean, variance: (..., J) forecaster predictive at the query (index 0 = initial prediction); xi: (..., J, M) auxiliary

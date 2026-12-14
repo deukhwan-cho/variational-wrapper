@@ -1,4 +1,4 @@
-"""Categorical family: minimal natural parameters, inverse Fisher, centred score update, binary case, endpoints."""
+"""Categorical family: minimal natural parameters, inverse Fisher, centered score update, binary case, endpoints."""
 import json
 from pathlib import Path
 
@@ -30,15 +30,14 @@ def test_inverse_map_is_stable_for_extreme_parameters():
 
 
 @pytest.mark.parametrize("ref", [0, 2])
-def test_inverse_fisher_and_trace(ref):
+def test_inverse_fisher_trace(ref):
     p = np.array([0.2, 0.5, 0.3])
     r = np.delete(p, ref)
     psi = np.diag(r) - np.outer(r, r)
-    np.testing.assert_allclose(cat.fisher_inverse(p, ref), np.linalg.inv(psi), rtol=1e-12)
     np.testing.assert_allclose(cat.fisher_trace(p, ref), np.trace(np.linalg.inv(psi)), rtol=1e-12)
 
 
-def test_single_update_is_fisher_preconditioned_centred_score():
+def test_single_update_is_fisher_preconditioned_centered_score():
     p = np.array([0.15, 0.25, 0.6])
     ref, n = 2, 5
     a0 = scaling.unit_step_sizes(n, np.array([cat.fisher_trace(p, ref)]))[0]
@@ -58,7 +57,8 @@ def test_recursion_matches_reference_implementation(key):
     probs, z = np.array(case["probs"]), np.array(case["auxiliary_classes"])
     ref = case["reference_index"]
     lam0 = cat.natural_parameters(cat.floor_probabilities(probs[0, 0], 1e-12), ref)
-    U = cat.unit_increments(cat.floor_probabilities(probs, 1e-12), z[..., None], case["n"], ref)[:, 0]
+    # the fixture values use b_shift=1
+    U = cat.unit_increments(cat.floor_probabilities(probs, 1e-12), z[..., None], case["n"], ref, 1)[:, 0]
     np.testing.assert_allclose(lam0 + case["c"] * U, case["natural"], rtol=0, atol=1e-12)
 
 
@@ -84,7 +84,7 @@ def test_update_is_equivariant_to_relabelling_non_reference_classes():
     np.testing.assert_allclose(U_perm, U[..., perm[:3]], rtol=1e-12)
 
 
-def test_probability_validation_floor_and_renormalisation():
+def test_probability_validation_floor_and_renormalization():
     fam = vw.Categorical(["a", "b", "c"], prob_floor=1e-3)
     out = fam.check_prediction([[0.2, 0.3, 0.5 + 1e-9]], 1)
     np.testing.assert_allclose(out.sum(), 1.0, rtol=1e-15)
@@ -96,7 +96,7 @@ def test_probability_validation_floor_and_renormalisation():
     np.testing.assert_allclose(floored, np.array([1e-3, 1e-3, 1.0]) / 1.002)
 
 
-def test_endpoint_probabilities_give_finite_normalised_results():
+def test_endpoint_probabilities_give_finite_normalized_results():
     def forecaster(context, inputs):
         return np.tile([0.0, 1.0, 0.0], (len(inputs), 1))              # exact zeros and one
     cont = vw.Continuation(lambda ctx, rng: 0, lambda ctx, x, y: ctx + ((x, y),), len)

@@ -4,6 +4,8 @@ A lightweight Python library for uncertainty quantification with frozen probabil
 
 Variational Wrapper constructs query-specific uncertainty distributions through predictive resampling and auxiliary
 variational updates. It only evaluates the wrapped forecaster; the forecaster is not retrained during inference.
+This package implements the method of the paper *Variational Wrapper for Predictive Resampling* (Deukhwan Cho,
+Yejoon Yoon, Mohammad Emtiyaz Khan and Juho Lee, 2026); see [Citation](#citation).
 
 **Why use it?**
 
@@ -24,7 +26,7 @@ probabilities. Variational Wrapper turns that single prediction into a *distribu
    forecaster is evaluated again. This is repeated for a finite horizon along many independent paths.
 2. **Auxiliary variational updates.** Along each path, a wrapper distribution in the same exponential family as the
    forecaster's output starts at the forecaster's initial prediction and is updated with Fisher-preconditioned,
-   conditionally centred score steps computed from the forecaster's readouts at the query. The auxiliary outcomes used
+   conditionally centered score steps computed from the forecaster's readouts at the query. The auxiliary outcomes used
    for these updates are never fed back to the forecaster.
 
 The result is a weighted set of terminal wrapper distributions (the parameter law) and their mixture (a predictive
@@ -46,9 +48,6 @@ cd variational-wrapper
 python -m pip install .
 python examples/quickstart.py
 ```
-
-The repository is currently private: cloning requires a GitHub account that has been granted access, authenticated by
-SSH key (`git clone git@github.com:deukhwan-cho/variational-wrapper.git`) or by an HTTPS access token.
 
 To run the tests: `python -m pip install ".[test]"` and `python -m pytest`.
 
@@ -195,15 +194,17 @@ without calling the model again.
 
 | Family | Forecaster output | Wrapper | Options |
 |---|---|---|---|
-| `"gaussian"` / `vw.Gaussian(update="projection")` | `(mean, variance)` | N(m, 1/kappa) with natural parameters (kappa m, -kappa/2); projection onto kappa >= floor * kappa_0 | `precision_floor=0.5` |
-| `vw.Gaussian(update="domain-preserving")` | `(mean, variance)` | precision fixed at kappa_0, mean updated | |
+| `"gaussian"` / `vw.Gaussian(update="projection")` (P-Wrapper in the paper) | `(mean, variance)` | N(m, 1/kappa) with natural parameters (kappa m, -kappa/2); projection onto kappa >= floor * kappa_0 | `precision_floor=0.5` |
+| `vw.Gaussian(update="domain-preserving")` (DP-Wrapper in the paper) | `(mean, variance)` | precision fixed at kappa_0, mean updated | |
 | `vw.Categorical(classes, reference=None)` | probabilities, shape (n_inputs, K) | minimal log-ratio parameters relative to the reference class; binary is K = 2 | `prob_floor=1e-12` |
 
-Scale: `scale=c` (or `vw.FixedScale(c)`) sets the step-size constant; `vw.RelativeDispersionScale(rho)` (categorical
-only) sets c per query relative to the forecaster's resampling dispersion; it is a post-hoc rule, and the original
-martingale and asymptotic guarantees are not claimed for it. Neither has a universally good value.
+Scale: `scale=c` (or `vw.FixedScale(c)`) sets the step-size constant, chosen before the run, for example on held-out
+calibration data as in the paper. `vw.RelativeDispersionScale(rho)` (categorical only) sets c per query relative to the
+forecaster's own resampling dispersion. Because that c is computed from the query's own continuation paths, the original
+martingale and asymptotic guarantees are not claimed for it; [docs/method.md](docs/method.md) shows how to compute such
+a scale on calibration data and keep it fixed. Neither has a universally good value.
 Other options of `vw.wrap`: `readout_every`, `aux_draws` (auxiliary sequences per path, no extra model calls) and
-`b_shift` (step-size schedule convention). See [docs/method.md](docs/method.md).
+`b_shift` (step-size schedule convention; the default follows the paper). See [docs/method.md](docs/method.md).
 
 ## Examples
 
@@ -232,8 +233,20 @@ checkpoint and trained TNP models that are not distributed).
 
 Read [docs/limitations.md](docs/limitations.md) before relying on the output.
 
-## Citation and License
+## Citation
 
-Citation information will be added when the accompanying paper is public.
+If you use this package, please cite the accompanying paper:
 
-No license has been chosen yet; see [LICENSE_PENDING.md](LICENSE_PENDING.md).
+```bibtex
+@misc{cho2026variational,
+  title  = {Variational Wrapper for Predictive Resampling},
+  author = {Cho, Deukhwan and Yoon, Yejoon and Khan, Mohammad Emtiyaz and Lee, Juho},
+  year   = {2026}
+}
+```
+
+Software citation metadata is in [CITATION.cff](CITATION.cff).
+
+## License
+
+MIT License. See [LICENSE](LICENSE).

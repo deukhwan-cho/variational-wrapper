@@ -30,10 +30,9 @@ def test_natural_parameter_map_and_inverse():
     np.testing.assert_allclose(1.0 / kappa, var, rtol=1e-15)
 
 
-def test_fisher_inverse_is_inverse_covariance_of_sufficient_statistic():
+def test_fisher_trace_is_trace_of_inverse_covariance_of_sufficient_statistic():
     for mu, r in [(0.3, 0.7), (-2.0, 1.5), (5.0, 0.01)]:
         psi = np.array([[r, 2 * mu * r], [2 * mu * r, 4 * mu * mu * r + 2 * r * r]])
-        np.testing.assert_allclose(gau.fisher_inverse(mu, r), np.linalg.inv(psi), rtol=1e-12)
         np.testing.assert_allclose(gau.fisher_trace(mu, r), np.trace(np.linalg.inv(psi)), rtol=1e-12)
 
 
@@ -52,7 +51,7 @@ def test_recursion_matches_reference_implementation(key):
     case = REF[key]
     fam = vw.Gaussian(case["update"], case["floor"])
     h, kappa, _ = gau.run(np.array(case["mean"]), np.array(case["variance"]), np.array(case["xi"])[..., None],
-                          case["n"], case["c"], fam)
+                          case["n"], case["c"], fam, b_shift=1)            # the fixture values use b_shift=1
     np.testing.assert_allclose(h[:, 0], case["h"], rtol=1e-13, atol=0)
     np.testing.assert_allclose(kappa[:, 0], case["kappa"], rtol=1e-13, atol=0)
 
@@ -78,7 +77,7 @@ def test_projection_matches_unprojected_update_when_floor_is_inactive():
     np.testing.assert_allclose([h, k], [h_ref, k_ref], rtol=1e-12)
 
 
-def test_conditional_centring_exact_for_domain_preserving_but_not_for_active_projection():
+def test_conditional_centering_exact_for_domain_preserving_but_not_for_active_projection():
     nodes, weights = np.polynomial.hermite_e.hermegauss(20)            # E[f(xi)], xi ~ N(0, 1)
     weights = weights / weights.sum()
     h0, kappa0, mu, r, gamma = 0.7, 2.0, 0.35, 0.5, 0.8
@@ -86,7 +85,7 @@ def test_conditional_centring_exact_for_domain_preserving_but_not_for_active_pro
     assert abs(weights @ dp - h0) < 1e-12                               # E[h_new | past] = h
     np.testing.assert_allclose(dp - h0, gamma * nodes / np.sqrt(r), rtol=1e-12, atol=1e-14)   # odd in xi
     _, k_free, _ = gau.projection_step(h0, kappa0, mu, r, nodes, gamma, -np.inf)
-    assert abs(weights @ k_free - kappa0) < 1e-12                       # unprojected update is centred
+    assert abs(weights @ k_free - kappa0) < 1e-12                       # unprojected update is centered
     _, k_proj, active = gau.projection_step(h0, kappa0, mu, r, nodes, gamma, 0.5 * kappa0)
     assert active.any() and weights @ k_proj > kappa0 + 1e-3            # clipping shifts the conditional mean
 

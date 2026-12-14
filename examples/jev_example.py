@@ -36,18 +36,18 @@ def choice_probabilities(answer, options):
     probs = answer["probabilities"]
     if set(probs) != set(options):
         raise ValueError(f"choice support mismatch: {sorted(probs)} vs {sorted(options)}")
-    return _renormalise(np.array([float(probs[o]) for o in options]))
+    return _renormalize(np.array([float(probs[o]) for o in options]))
 
 
 def score_probabilities(answer, n_levels):
     probs = {int(k): float(v) for k, v in answer["probabilities"].items()}
     if sorted(probs) != list(range(n_levels)):
         raise ValueError(f"score levels {sorted(probs)} are not 0..{n_levels - 1}")
-    return _renormalise(np.array([probs[k] for k in range(n_levels)]))
+    return _renormalize(np.array([probs[k] for k in range(n_levels)]))
 
 
-def _renormalise(p, tol_per_class=0.005):
-    """The service rounds probabilities; accept rounding-sized deviations only, then renormalise."""
+def _renormalize(p, tol_per_class=0.005):
+    """The service rounds probabilities; accept rounding-sized deviations only, then renormalize."""
     if np.any(p < 0) or abs(p.sum() - 1.0) > tol_per_class * len(p):
         raise ValueError(f"probabilities {p} are not a rounded distribution")
     return p / p.sum()
@@ -131,9 +131,12 @@ def main():
     pool = ("Review D", "Review E", "Review F", "Review G")
     continuation = vw.Continuation(lambda ctx, rng: pool[rng.integers(len(pool))], lambda ctx, x, y: ctx + ((x, y),), len)
     question = lambda x: {"type": "noul", "instructions": f"Should this paper be accepted? {x}"}  # noqa: E731
+    # The service reports probabilities on a 0.01 grid that includes exact 0 and 1. Flooring at half the grid spacing
+    # keeps the natural parameters finite; the default floor of 1e-12 would make the updates vanish at 0 and 1.
+    floor = 0.005
 
     res = vw.wrap(service_forecaster(ask, question, noul_probabilities), context, ["New review"],
-                  family=vw.Categorical(["yes", "no"]), continuation=continuation, scale=1.0,
+                  family=vw.Categorical(["yes", "no"], prob_floor=floor), continuation=continuation, scale=1.0,
                   horizon=args.horizon, num_paths=args.num_paths, seed=0)
     native = ask.first["q0"]
     print(f"native answer (unchanged): P(yes) = {native['noul']}, action = {native_action('noul', native)}")
@@ -148,7 +151,7 @@ def main():
         ctx2 = (("Review A", 2), ("Review B", 3), ("Review C", 2))
         q2 = lambda x: {"type": "score", "instructions": f"Rate: {x}", "criteria": list(levels)}  # noqa: E731
         r2 = vw.wrap(service_forecaster(ask2, q2, lambda a: score_probabilities(a, len(levels))), ctx2, ["New review"],
-                     family=vw.Categorical(range(len(levels))), continuation=continuation, scale=1.0,
+                     family=vw.Categorical(range(len(levels)), prob_floor=floor), continuation=continuation, scale=1.0,
                      horizon=args.horizon, num_paths=args.num_paths, seed=0)
         print("\nscore: native expected level", round(ask2.first["q0"]["score"], 2),
               "| wrapper predictive over levels", r2.predictive_probs[0].round(3).tolist())

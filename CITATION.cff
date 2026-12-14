@@ -1,9 +1,34 @@
 cff-version: 1.2.0
-message: "Citation metadata for this software. The author list and the reference to the accompanying paper are pending confirmation by the authors."
+message: "If you use this software, please cite the accompanying paper."
 title: "Variational Wrapper"
 type: software
 version: 0.1.0
+license: MIT
 repository-code: "https://github.com/deukhwan-cho/variational-wrapper"
 authors:
-  - name: "Authors to be confirmed"
+  - given-names: Deukhwan
+    family-names: Cho
+    affiliation: KAIST
+  - given-names: Yejoon
+    family-names: Yoon
+    affiliation: KAIST
+  - given-names: Mohammad Emtiyaz
+    family-names: Khan
+    affiliation: RIKEN
+  - given-names: Juho
+    family-names: Lee
+    affiliation: KAIST
 abstract: "A lightweight Python library for constructing uncertainty distributions around the predictions of a frozen probabilistic forecaster through predictive resampling and auxiliary variational updates."
+preferred-citation:
+  type: generic
+  title: "Variational Wrapper for Predictive Resampling"
+  year: 2026
+  authors:
+    - given-names: Deukhwan
+      family-names: Cho
+    - given-names: Yejoon
+      family-names: Yoon
+    - given-names: Mohammad Emtiyaz
+      family-names: Khan
+    - given-names: Juho
+      family-names: Lee

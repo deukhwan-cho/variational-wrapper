@@ -1,8 +1,14 @@
 # Method
 
-This page states exactly what `variational_wrapper` computes. Notation: n is the size of the observed context, H the
-horizon (continuation steps per path), e = `readout_every`, J = H / e + 1 the number of wrapper updates (H must be a multiple of e), P = `num_paths`,
-M = `aux_draws`, c the scale.
+This page states exactly what `variational_wrapper` computes. It follows Algorithm 1 of the accompanying paper,
+*Variational Wrapper for Predictive Resampling* (Cho, Yoon, Khan and Lee, 2026). Notation: n is the size of the observed
+context, H the horizon (continuation steps per path), e = `readout_every`, J = H / e + 1 the number of wrapper updates
+(H must be a multiple of e), P = `num_paths`, M = `aux_draws`, c the scale.
+
+Index convention: the paper numbers the readout times from t_1 = 0 and the auxiliary scores from S_1, whereas this page
+numbers both from 0, so S_j here is S_{j+1} in the paper. The wrapper parameters lambda_j, step sizes gamma_j, inverse
+Fisher matrices Lambda_j and the sequence b_j carry the same index in both. The paper writes S for the number of paths,
+which is P here.
 
 ## 1. Forecaster and exponential-family output
 
@@ -38,44 +44,36 @@ Per query and path, the wrapper starts at lambda_0 = eta_0. For j = 0, ..., J - 
 nu_j = E_{p_j}[T(Y)] and Lambda_j the inverse Fisher information at p_j:
 
     Y_aux ~ p_j   (auxiliary outcome; never appended to any context)
-    S_j = T(Y_aux) - nu_j                    (centred score: E[S_j | past] = 0)
+    S_j = T(Y_aux) - nu_j                    (centered score: E[S_j | past] = 0)
     lambda_{j+1} = lambda_j + gamma_j Lambda_j S_j
     gamma_j = c * min(1, sqrt(b_j / tr(Lambda_j))) / (n + j + 1),   j = 0, ..., J - 1
 
 with one of two conventions for b_j, selected by `b_shift`:
 
-    b_shift = 1 (default):  b_j = log(e + n + j + 1)     (the authors' released experiment code)
-    b_shift = 0:            b_j = log(e + n + j)         (the formula as printed in the accompanying manuscript)
+    b_shift = 0 (default):  b_j = log(e + n + j)         (the schedule of the paper)
+    b_shift = 1:            b_j = log(e + n + j + 1)     (the same schedule with b_j shifted by one step)
 
-Here e inside the logarithm is Euler's number. This is not a re-indexing of the update: the denominator n + j + 1 and
-the update index are the same in both conventions, and only the sequence b_j is shifted by one. For the same readout
-(hence the same T = tr(Lambda_j)), with b1 = log(e + n + j + 1) and b0 = log(e + n + j), the ratio of the two steps is
+Here e inside the logarithm is Euler's number. Both sequences satisfy the paper's condition (b_j increases to infinity
+and sum_j b_j / (n + j + 1)^2 < infinity), and for the same readout the two steps differ by at most a factor
+sqrt(b_{j+1} / b_j), which tends to 1. It is a convention switch, not a tuning parameter.
 
-    gamma_j(b_shift=1) / gamma_j(b_shift=0) = min(1, sqrt(b1 / T)) / min(1, sqrt(b0 / T)).
-
-It equals 1 when neither cap is active (T <= b0), equals sqrt(b1 / b0) when both are active (T >= b1), and lies in
-between otherwise; sqrt(b1 / b0) is thus the upper bound, and it tends to 1 as n + j grows. Because step sizes depend
-only on the readouts, this comparison holds step by step for a given bank of readouts. Both sequences increase to infinity with
-sum_j b_j / (n + j + 1)^2 < infinity, the condition required of b_j by the method. The default reproduces the released
-experiment code exactly; `b_shift = 0` reproduces the printed formula. It is a convention switch, not a tuning
-parameter.
-
-**Centring.** Each auxiliary score S_j has conditional mean zero given the past. Three conditions are distinct: a
+**Centering.** Each auxiliary score S_j has conditional mean zero given the past. Three conditions are distinct: a
 predictable multiplier gamma_j Lambda_j (here a function of the readout p_j, which holds when the scale is fixed before
 the run), conditionally mean-zero increments, and integrability of the increments. When all three hold, the unprojected
 recursion (lambda_j) is a martingale with respect to the readouts and auxiliary draws. A fixed scale supplies
-predictability only and is not sufficient on its own: the Gaussian projection below breaks exact conditional centring
+predictability only and is not sufficient on its own: the Gaussian projection below breaks exact conditional centering
 whenever the precision floor is active, also with a fixed scale. The domain-preserving Gaussian and the categorical
 updates involve no projection.
 
-**Gaussian, projection** (`Gaussian(update="projection")`). After each step the natural parameter is projected onto
-{kappa >= `precision_floor` * kappa_0} (default floor 0.5): h = kappa m is left unchanged and kappa is clipped. With
-Y_aux = mu_j + sqrt(r_j) xi and z = xi^2 - 1 the update is
+**Gaussian, projection** (`Gaussian(update="projection")`, the Projection Wrapper or P-Wrapper of the paper). After
+each step the natural parameter is projected onto {kappa >= `precision_floor` * kappa_0} (default floor 0.5): h = kappa m
+is left unchanged and kappa is clipped. With Y_aux = mu_j + sqrt(r_j) xi and z = xi^2 - 1 the update is
 
     h     <- h + gamma_j (xi / sqrt(r_j) - mu_j z / r_j)
     kappa <- max(kappa - gamma_j z / r_j, floor * kappa_0)
 
-**Gaussian, domain-preserving** (`Gaussian(update="domain-preserving")`). The precision is held at kappa_0 and
+**Gaussian, domain-preserving** (`Gaussian(update="domain-preserving")`, the Domain-Preserving Wrapper or DP-Wrapper
+of the paper). The precision is held at kappa_0 and
 h <- h + gamma_j xi / sqrt(r_j).
 
 **Categorical** (`Categorical(classes, reference)`). With r_j the non-reference probabilities of p_j,
@@ -85,26 +83,35 @@ auxiliary class is drawn from the floored readout. Because the step sizes do not
 lambda_J = lambda_0 + c U with U = sum_j a_j Lambda_j (T(Z_j) - r_j), a_j = gamma_j / c.
 
 `aux_draws = M` runs M independent auxiliary sequences along each path (no extra model calls); the wrapper law then has
-A = P M equally weighted atoms.
+A = P M equally weighted atoms. The auxiliary sequences are always drawn by Monte Carlo. For binary outputs the paper's
+black-box API experiments instead enumerate all 2^J auxiliary sequences of each path exactly, and a large M approximates
+that law.
 
 ## 4. Scale
 
 - `FixedScale(c)` (or a number): a pre-specified update multiplier, fixed before the run, for example chosen on
   held-out calibration data by a proper scoring rule. c = 0 returns the initial prediction. A fixed scale keeps the
-  step sizes predictable, one of the conditions in Section 3; it does not by itself guarantee exact centring (see the
+  step sizes predictable, one of the conditions in Section 3; it does not by itself guarantee exact centering (see the
   projection caveat there).
-- `RelativeDispersionScale(rho)`, categorical only: a finite-horizon, post-hoc rule computed from the run's own bank of
-  readouts and auxiliary draws. For each query, c = sqrt(rho * D_eta / D_U), where D_eta is the mean squared deviation
-  (ddof 0) of the terminal forecaster natural parameters eta_{J-1} across paths and D_U the weighted mean squared
-  deviation of the unit atoms U. The wrapper law then has rho times the dispersion of the forecaster's own resampling
-  law in natural coordinates. It needs at least two paths with distinct terminal readouts, and `rho` must be chosen by
-  the user.
+- `RelativeDispersionScale(rho)`, categorical only: a finite-horizon, bank-dependent rule computed from the run's own
+  bank of readouts and auxiliary draws. For each query, c = sqrt(rho * D_eta / D_U), where D_eta is the mean squared
+  deviation (ddof 0) of the terminal forecaster natural parameters eta_{J-1} across paths and D_U the weighted mean
+  squared deviation of the unit atoms U. The wrapper law then has rho times the dispersion of the forecaster's own
+  resampling law in natural coordinates. It needs at least two paths with distinct terminal readouts, and `rho` must be
+  chosen by the user.
 
-  c is computed after all paths have been simulated, from every path's terminal readout (D_eta) and from the realised
+  c is computed after all paths have been simulated, from every path's terminal readout (D_eta) and from the realized
   dispersion D_U of the same increments U that it multiplies, so the final parameters are lambda_0 + c(U) U. The
   unscaled auxiliary increments are centered conditional on the readout bank. RelativeDispersionScale also uses their
   realized dispersion, so the final rescaled law is not guaranteed to remain exactly centered. The original martingale
-  and asymptotic guarantees are not claimed for this post-hoc construction.
+  and asymptotic guarantees are not claimed for this bank-dependent construction.
+
+**Fixing a dispersion-based scale on calibration data.** The paper's evaluations on independent contexts fix one scale
+per task from separate calibration contexts and then hold it fixed. With this package, run `wrap` with
+`RelativeDispersionScale(rho)` on the calibration contexts, average `metadata["scale"]["terminal_dispersion"]` (D_eta)
+and `metadata["scale"]["unit_dispersion"]` (D_U) over their queries, set c = sqrt(rho * mean(D_eta) / mean(D_U)), and
+run the evaluation contexts with `FixedScale(c)`. On the evaluation runs the scale is then fixed in advance, as in
+Section 3.
 
 Neither rule comes with a universally appropriate value: c and rho depend on the forecaster, the continuation law, the
 horizon and the task, and values used in particular experiments are not defaults. The chosen rule and the resulting c
@@ -123,7 +130,7 @@ are recorded in `result.metadata["scale"]`.
 
 `wrap` simulates the continuation paths and reads the forecaster at every query along the same paths, so the queries
 share the continuation; each query has its own auxiliary draws. All outputs are per query (marginal). Dependence
-between queries induced by the shared paths is neither modelled nor calibrated.
+between queries induced by the shared paths is neither modeled nor calibrated.
 
 `wrap_readouts` runs Sections 3 to 5 on readouts you have already recorded, shaped (Q, P, J) for Gaussian means and
 variances or (Q, P, J, K) for probabilities, where readout j = 0 is the shared prediction on the observed context and
@@ -132,7 +139,7 @@ same wrapper atoms as `wrap`.
 
 ## 7. Randomness
 
-`seed` initialises `numpy.random.SeedSequence(seed)`, which spawns one child per path; each child spawns three
+`seed` initializes `numpy.random.SeedSequence(seed)`, which spawns one child per path; each child spawns three
 independent streams: continuation inputs, continuation outcomes, and auxiliary outcomes. Changing the scale, the number
 of auxiliary draws or the number of queries does not change the continuation paths. `metadata["seed"]` holds the
 SeedSequence entropy, which reproduces a run started with `seed=None` (for a deterministic forecaster).

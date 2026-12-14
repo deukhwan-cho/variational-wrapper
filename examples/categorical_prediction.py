@@ -44,7 +44,7 @@ rb = vw.wrap(binary, (X, yb), queries, family=vw.Categorical(["yes", "no"]), con
 print("\nbinary P(yes): initial", rb.initial_probs[:, 0].round(3), " predictive", rb.predictive_probs[:, 0].round(3))
 print("90% interval of P(yes) under the parameter law:", rb.parameter_intervals(0.9)[:, 0].round(3).tolist())
 
-# A scale set relative to the forecaster's own resampling dispersion (post hoc, per query; rho is a user choice).
+# Scale set relative to the forecaster's own resampling dispersion, per query from its own paths; rho is a user choice.
 rr = vw.wrap(forecaster, (X, y), queries, family=vw.Categorical(CLASSES), continuation=vw.tabular_continuation(),
              scale=vw.RelativeDispersionScale(rho=1.0), horizon=32, num_paths=128, seed=0)
 print("\nrelative-dispersion scale (rho = 1): per-query c =", np.round(rr.metadata["scale"]["c"], 2).tolist())

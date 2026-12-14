@@ -54,8 +54,8 @@ class GaussianResult:
     @property
     def predictive_variance(self) -> np.ndarray:
         """Variance of the predictive mixture: E_w[1/kappa] + Var_w[m], per query."""
-        centred = self.mean_samples - self.predictive_mean[:, None]
-        return (1.0 / self.precision_samples) @ self.weights + (centred ** 2) @ self.weights
+        centered = self.mean_samples - self.predictive_mean[:, None]
+        return (1.0 / self.precision_samples) @ self.weights + (centered ** 2) @ self.weights
 
     def predictive_quantiles(self, levels) -> np.ndarray:
         """Quantiles of the predictive mixture (a distribution over a future outcome): (Q, len(levels))."""
