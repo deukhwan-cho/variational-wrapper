@@ -5,7 +5,8 @@ A lightweight Python library for uncertainty quantification with frozen probabil
 Variational Wrapper constructs query-specific uncertainty distributions through predictive resampling and auxiliary
 variational updates. It only evaluates the wrapped forecaster; the forecaster is not retrained during inference.
 This package implements the method of the paper *Variational Wrapper for Predictive Resampling* (Deukhwan Cho,
-Yejoon Yoon, Mohammad Emtiyaz Khan and Juho Lee, 2026); see [Citation](#citation).
+Yejoon Yoon, Mohammad Emtiyaz Khan and Juho Lee, 2026, [arXiv:2612.26240](https://arxiv.org/abs/2612.26240)); see
+[Citation](#citation).
 
 **Why use it?**
 
@@ -239,9 +240,13 @@ If you use this package, please cite the accompanying paper:
 
 ```bibtex
 @misc{cho2026variational,
-  title  = {Variational Wrapper for Predictive Resampling},
-  author = {Cho, Deukhwan and Yoon, Yejoon and Khan, Mohammad Emtiyaz and Lee, Juho},
-  year   = {2026}
+  title         = {Variational Wrapper for Predictive Resampling},
+  author        = {Cho, Deukhwan and Yoon, Yejoon and Khan, Mohammad Emtiyaz and Lee, Juho},
+  year          = {2026},
+  eprint        = {2612.26240},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2612.26240}
 }
 ```
 

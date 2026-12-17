@@ -23,6 +23,11 @@ preferred-citation:
   type: generic
   title: "Variational Wrapper for Predictive Resampling"
   year: 2026
+  url: "https://arxiv.org/abs/2612.26240"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.26240"
+      description: "arXiv identifier"
   authors:
     - given-names: Deukhwan
       family-names: Cho
